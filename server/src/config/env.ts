@@ -14,7 +14,11 @@ export const env = {
   port: Number(process.env.PORT) || 3000,
   mongoUri: requiredEnv('MONGO_URI'),
   jwtSecret: requiredEnv('JWT_SECRET'),
+  aiApiKey: requiredEnv('AI_API_KEY'),
+  aiModel: requiredEnv('AI_MODEL'),
 }
+
+
 
 
 //here we store all the env variables so we dont need to import dotenv every where 
