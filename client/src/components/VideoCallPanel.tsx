@@ -176,7 +176,7 @@ export default function VideoPanel({ chatId }: VideoPanelProps) {
 
           // Create connections with existing participants
           for (const participant of existingParticipants) {
-            const peer = getPeer(participant.userId)
+            getPeer(participant.userId)
 
             // Only one participant creates the offer
             if (
@@ -254,6 +254,7 @@ export default function VideoPanel({ chatId }: VideoPanelProps) {
 
       if (
         joinedRef.current &&
+        userId &&
         userId.localeCompare(participant.userId) < 0
       ) {
         createOffer(participant.userId).catch(console.error)
