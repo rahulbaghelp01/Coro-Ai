@@ -2,8 +2,8 @@ import type { Server as HttpServer } from 'http'// exporting the type server fro
 import { Server } from 'socket.io' //importing the socket for the server
 import * as cookie from 'cookie' // Changed to namespace import
 import jwt from 'jsonwebtoken' // jwt
-import { env } from '../config/env' // env for secret key 
-import { AUTH_COOKIE } from '../utils/authCookie' // the auth cookie variable which holds the name of the cookie  
+import { env } from '../../config/env' // env for secret key 
+import { AUTH_COOKIE } from '../../utils/authCookie' // the auth cookie variable which holds the name of the cookie  
 import { registerChatHandlers } from './chatHandlers' // registered caht handler function 
 import { setIo } from './io'
 import { registerCallHandlers } from './callHandler'

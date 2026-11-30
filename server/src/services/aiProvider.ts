@@ -4,10 +4,11 @@ import { AppError } from '../utils/AppError'
 export type AiTurn = { role: 'user' | 'assistant'; content: string }
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
+const TIMEOUT_MS = 20_000
 
 export async function generateReply(systemPrompt: string, history: AiTurn[]): Promise<string> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 15_000)
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
   try {
     const res = await fetch(`${BASE_URL}/${env.aiModel}:generateContent`, {

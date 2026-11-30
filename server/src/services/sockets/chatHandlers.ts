@@ -1,9 +1,9 @@
 import type { Server, Socket } from 'socket.io'
 import { ZodError } from 'zod'
-import { assertMember } from '../services/chatService'
-import { createMessage } from '../services/MessageService'
-import { sendMessageSchema } from '../validators/chatShema'
-import { AppError } from '../utils/AppError'
+import { assertMember } from '../chatService'
+import { createMessage } from '../MessageService'
+import { sendMessageSchema } from '../../validators/chatShema'
+import { AppError } from '../../utils/AppError'
 
 type Ack = (response: { ok: boolean; error?: string }) => void
 

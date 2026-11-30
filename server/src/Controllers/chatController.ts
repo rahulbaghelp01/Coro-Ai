@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express'
 import { createChatSchema } from '../validators/chatShema'
 import * as chatService from '../services/chatService'
-import { getIo } from '../sockets/io'
-import { leaveCallAndNotify } from '../sockets/callActions'
+import { getIo } from '../services/sockets/io'
+import { leaveCallAndNotify } from '../services/sockets/callActions'
 
 export async function createChat(req: Request, res: Response) {
   const { name } = createChatSchema.parse(req.body)
