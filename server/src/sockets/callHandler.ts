@@ -1,8 +1,8 @@
 
 import type { Server, Socket } from 'socket.io'
 
-import {User} from '../../models/user'
-import { assertMember } from '../chatService'
+import {User} from '../models/user'
+import { assertMember } from '../services/chatService'
 
 
 import {
@@ -12,13 +12,13 @@ import {
   joinCall,
   leaveAllBySocket,
   setMediaState,
-} from '../callStore'
+} from '../services/callStore'
 
 import {
   callJoinSchema,
   callSignalSchema,
   mediaStateSchema,
-} from '../../validators/callSchema'
+} from '../validators/callSchema'
 
 import {
   broadcastCallUpdate,

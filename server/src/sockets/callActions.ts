@@ -4,7 +4,7 @@ import type { Server } from 'socket.io'
 import {
   getParticipants,
   leaveCall,
-} from '../callStore'
+} from '../services/callStore'
 
 // Notify everyone in the chat about the current call
 export function broadcastCallUpdate(

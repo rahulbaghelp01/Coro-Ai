@@ -29,3 +29,16 @@ export async function listMessages(chatId: string, userId: string, before?: stri
 
   return messages.reverse().map(toDto)
 }
+
+
+export async function createAiMessage(chatId: string, userId: string, text: string) {
+  await assertMember(chatId, userId)
+
+  const message = await Message.create({
+    chat: chatId,
+    senderType: 'ai',
+    text,
+  })
+
+  return toDto(message)
+}

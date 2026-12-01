@@ -2,7 +2,7 @@ import { createServer } from 'http'
 import { app } from './app'
 import { env } from './config/env'
 import { connectDB } from './config/db'
-import { initSocket } from './services/sockets'
+import { initSocket } from './sockets'
 
 async function start() {
   await connectDB()

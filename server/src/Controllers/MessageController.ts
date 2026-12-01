@@ -13,3 +13,4 @@ export async function listMessages(req: Request, res: Response) {
   const messages = await messageService.listMessages(String(req.params.chatId), req.userId!, before)
   res.json({ messages })
 }
+
