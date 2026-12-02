@@ -15,6 +15,7 @@ export type Message = {
   chatId: string
   senderId: string | null
   senderType: 'user' | 'ai'
+  senderName?: string
   text: string
   createdAt: string
-} 
+}

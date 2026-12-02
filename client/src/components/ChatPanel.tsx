@@ -1,9 +1,16 @@
+
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Chat, ChatPanelProps } from '../features/types/types'
 import { api } from '../lib/api'
 import { useUserId } from '../hooks/useUserId'
 import { useChatMessages } from '../hooks/useChatMessages'
+
+type ChatMember = {
+  id: string
+  name: string
+  isHost: boolean
+}
 
 export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
   const location = useLocation()
@@ -13,16 +20,48 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
   const isHomePage = location.pathname === '/app'
   const isChatPage = location.pathname.startsWith('/app/chat/')
 
-  // Messages, live updates, joining the room and sending all live in the hook
-  const { messages, isLoading, isLoadingOlder, hasMore, error, loadOlder, sendMessage } =
-    useChatMessages(isChatPage ? chatId : undefined)
+  const {
+    messages,
+    isLoading,
+    isLoadingOlder,
+    hasMore,
+    error,
+    loadOlder,
+    sendMessage,
+  } = useChatMessages(isChatPage ? chatId : undefined)
 
-  // Create chat form (home page)
+  // Chat members
+  const [members, setMembers] = useState<ChatMember[]>([])
+
+  useEffect(() => {
+    if (!isChatPage || !chatId) {
+      setMembers([])
+      return
+    }
+
+    let ignore = false
+
+    api<{ members: ChatMember[] }>(`/chats/${chatId}/members`)
+      .then((data) => {
+        if (!ignore) setMembers(data.members)
+      })
+      .catch((err) => {
+        if (!ignore) {
+          console.error('Failed to load chat members:', err)
+        }
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [chatId, isChatPage])
+
+  // Create chat form
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
-  // Message form (chat page)
+  // Message form
   const [messageText, setMessageText] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -32,18 +71,15 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
   const stickToBottom = useRef(true)
   const prevScrollHeight = useRef<number | null>(null)
 
-  // A different chat starts at the bottom again
   useEffect(() => {
     stickToBottom.current = true
   }, [chatId])
 
-  // After the list changes: keep the user's place, or follow new messages
   useLayoutEffect(() => {
     const el = listRef.current
     if (!el) return
 
     if (prevScrollHeight.current !== null) {
-      // older messages were added at the top, so keep the same messages in view
       el.scrollTop += el.scrollHeight - prevScrollHeight.current
       prevScrollHeight.current = null
     } else if (stickToBottom.current) {
@@ -51,7 +87,6 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
     }
   }, [messages])
 
-  // If loading older messages failed, forget the saved height
   useEffect(() => {
     if (!isLoadingOlder) prevScrollHeight.current = null
   }, [isLoadingOlder])
@@ -60,10 +95,9 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
     const el = listRef.current
     if (!el) return
 
-    // Are we near the bottom? Then new messages should scroll into view.
-    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    stickToBottom.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < 80
 
-    // Near the top? Ask for the 30 messages before the oldest one we have.
     if (el.scrollTop < 80 && hasMore && !isLoadingOlder && !isLoading) {
       prevScrollHeight.current = el.scrollHeight
       loadOlder()
@@ -84,7 +118,9 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
       setName('')
       navigate(`/app/chat/${data.chat.id}`)
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'Failed to create chat')
+      setCreateError(
+        err instanceof Error ? err.message : 'Failed to create chat',
+      )
     } finally {
       setCreating(false)
     }
@@ -99,27 +135,33 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
     try {
       setSending(true)
       setSendError(null)
-      stickToBottom.current = true // always follow my own message
+      stickToBottom.current = true
+
       await sendMessage(text)
       setMessageText('')
     } catch (err) {
-      setSendError(err instanceof Error ? err.message : 'Failed to send message')
+      setSendError(
+        err instanceof Error ? err.message : 'Failed to send message',
+      )
     } finally {
       setSending(false)
     }
   }
 
-  const visibleError = error ?? sendError
+  const visibleError = error || sendError
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#171923]">
       {/* Home page */}
       {isHomePage && (
         <div className="flex h-full flex-col items-center justify-center overflow-y-auto px-3 py-5 text-center sm:px-5 sm:py-8">
-          <h2 className="text-lg font-semibold text-white sm:text-xl">Start a new chat</h2>
+          <h2 className="text-lg font-semibold text-white sm:text-xl">
+            Start a new chat
+          </h2>
 
           <p className="mt-2 max-w-sm text-xs leading-5 text-white/45 sm:text-sm sm:leading-6">
-            Give your conversation a name. You can invite people once it’s created.
+            Give your conversation a name. You can invite people once it’s
+            created.
           </p>
 
           <form
@@ -146,7 +188,11 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
             </button>
           </form>
 
-          {createError && <p className="mt-3 text-xs text-rose-400 sm:text-sm">{createError}</p>}
+          {createError && (
+            <p className="mt-3 text-xs text-rose-400 sm:text-sm">
+              {createError}
+            </p>
+          )}
         </div>
       )}
 
@@ -160,7 +206,9 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
             className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2 [overflow-anchor:none] sm:space-y-3 sm:p-3"
           >
             {isLoadingOlder && (
-              <p className="py-1 text-center text-[10px] text-white/35">Loading older messages...</p>
+              <p className="py-1 text-center text-[10px] text-white/35">
+                Loading older messages...
+              </p>
             )}
 
             {isLoading ? (
@@ -178,29 +226,51 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
             ) : (
               messages.map((message) => {
                 const isOwnMessage = message.senderId === userId
+                const isAiMessage = message.senderType === 'ai'
+
+                const senderName = isAiMessage
+                  ? 'Coro AI'
+                  : members.find((member) => member.id === message.senderId)
+                      ?.name ?? 'Unknown'
 
                 return (
                   <div
                     key={message.id}
-                    className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`}
+                    className={`flex ${
+                      isOwnMessage ? 'justify-end' : 'justify-start'
+                    }`}
                   >
-                    <div
-                      className={`max-w-[90%] wrap-break-word rounded-xl px-3 py-2 sm:max-w-[75%] sm:rounded-2xl sm:px-4 sm:py-3 ${
-                        isOwnMessage
-                          ? 'rounded-br-sm bg-[#5554c9] text-white'
-                          : 'rounded-bl-sm border border-white/[0.07] bg-[#252939] text-white'
-                      }`}
-                    >
-                      <p className="whitespace-pre-wrap text-xs leading-5 sm:text-sm sm:leading-6">
-                        {message.text}
+                    <div className="flex max-w-[90%] flex-col sm:max-w-[75%]">
+                      {/* Sender name above bubble */}
+                      <p
+                        className={`mb-1 px-1 text-[10px] font-semibold text-white/60 sm:text-xs ${
+                          isOwnMessage ? 'text-right' : 'text-left'
+                        }`}
+                      >
+                        {senderName}
                       </p>
 
-                      <small className="mt-1 block text-right text-[9px] text-white/45 sm:text-[10px]">
-                        {new Date(message.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </small>
+                      {/* Message bubble */}
+                      <div
+                        className={`wrap-break-word rounded-xl px-3 py-2 sm:rounded-2xl sm:px-4 sm:py-3 ${
+                          isOwnMessage
+                            ? 'rounded-br-sm bg-[#5554c9] text-white'
+                            : isAiMessage
+                              ? 'rounded-bl-sm border border-[#5554c9]/30 bg-[#25243a] text-white'
+                              : 'rounded-bl-sm border border-white/[0.07] bg-[#252939] text-white'
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap text-xs leading-5 sm:text-sm sm:leading-6">
+                          {message.text}
+                        </p>
+
+                        <small className="mt-1 block text-right text-[9px] text-white/45 sm:text-[10px]">
+                          {new Date(message.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </small>
+                      </div>
                     </div>
                   </div>
                 )
@@ -210,7 +280,10 @@ export default function ChatPanel({ chatId, addChat }: ChatPanelProps) {
 
           {/* Error */}
           {visibleError && (
-            <p role="alert" className="shrink-0 px-2 py-1.5 text-xs text-rose-400 sm:px-3 sm:py-2 sm:text-sm">
+            <p
+              role="alert"
+              className="shrink-0 px-2 py-1.5 text-xs text-rose-400 sm:px-3 sm:py-2 sm:text-sm"
+            >
               {visibleError}
             </p>
           )}
