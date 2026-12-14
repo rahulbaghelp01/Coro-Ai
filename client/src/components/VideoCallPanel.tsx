@@ -1,5 +1,5 @@
-
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { Mic, MicOff, Video, VideoOff, PhoneOff } from 'lucide-react'
 import { socket } from '../lib/socket'
 import {
   createPeerConnection,
@@ -392,84 +392,198 @@ export default function VideoPanel({ chatId }: VideoPanelProps) {
 
   if (!chatId) {
     return (
-      <div className="flex h-full items-center justify-center rounded-xl bg-gray-950 text-gray-400">
-        Select a chat to start a call
+      <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl bg-gray-950 p-4 text-center text-gray-400">
+        <span className="flex size-12 items-center justify-center rounded-full bg-gray-900">
+          <Video size={22} aria-hidden="true" />
+        </span>
+        <p className="text-sm">Select a chat to start a call</p>
       </div>
     )
   }
 
+  // Layout depends on how many tiles are on screen (remote people + you)
+  const total = remoteStreams.length + 1
+  const isPip = total === 2
+
+  const gridClass =
+    total === 1
+      ? 'grid grid-cols-1 grid-rows-1'
+      : isPip
+        ? 'relative'
+        : 'grid grid-cols-2 auto-rows-fr'
+
+  const remoteTileClass = isPip ? 'h-full w-full' : ''
+
+  const localTileClass =
+    total === 1
+      ? ''
+      : isPip
+        ? 'absolute bottom-3 right-3 z-10 h-36 w-24 shadow-lg ring-1 ring-white/20 sm:h-28 sm:w-40'
+        : total === 3
+          ? 'col-span-2'
+          : ''
+
+  const controlBase =
+    'flex size-12 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400'
+
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-xl bg-gray-950 p-3 text-white">
-      {/* Video grid */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2">
-        {/* Local video */}
-        <div className="relative min-h-40 overflow-hidden rounded-xl bg-gray-900">
-          <video
-            ref={localVideoRef}
-            autoPlay
-            muted
-            playsInline
-            className="h-full w-full object-cover"
-          />
-
-          <span className="absolute bottom-3 left-3 rounded-lg bg-black/50 px-3 py-1 text-sm">
-            You
+    <div className="flex h-full min-h-0 flex-col rounded-xl bg-gray-950 p-2 text-white sm:p-3">
+      {!joined ? (
+        // Before joining: a calm card instead of an empty black tile
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+          <span className="flex size-16 items-center justify-center rounded-full bg-indigo-600/20 text-indigo-300">
+            <Video size={28} aria-hidden="true" />
           </span>
-        </div>
 
-        {/* Remote videos */}
-        {remoteStreams.map(({ userId: remoteUserId, stream }) => (
-          <RemoteVideo
-            key={remoteUserId}
-            userId={remoteUserId}
-            stream={stream}
-            name={
-              participants.find((p) => p.userId === remoteUserId)?.name ??
-              'Participant'
-            }
-          />
-        ))}
-      </div>
+          <div>
+            <h3 className="text-base font-semibold">Ready to join?</h3>
+            <p className="mt-1 max-w-xs text-sm text-gray-400">
+              Your camera and microphone turn on when you join the call.
+            </p>
+          </div>
 
-      {error && (
-        <p role="alert" className="py-2 text-sm text-red-400">
-          {error}
-        </p>
-      )}
-
-      {/* Call controls */}
-      <div className="flex shrink-0 items-center justify-center gap-3 py-3">
-        {!joined ? (
           <button
+            type="button"
             onClick={joinCall}
-            className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold hover:bg-indigo-500"
+            className="flex items-center gap-2 rounded-full bg-indigo-600 px-6 py-3 text-sm font-semibold transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
           >
+            <Video size={18} aria-hidden="true" />
             Join call
           </button>
-        ) : (
-          <>
+
+          {error && (
+            <p role="alert" className="max-w-xs text-sm text-red-400">
+              {error}
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Video area */}
+          <div className={`min-h-0 flex-1 gap-2 ${gridClass}`}>
+            {remoteStreams.map(({ userId: remoteUserId, stream }) => {
+              const info = participants.find((p) => p.userId === remoteUserId)
+
+              return (
+                <RemoteVideo
+                  key={remoteUserId}
+                  stream={stream}
+                  name={info?.name ?? 'Participant'}
+                  micOn={info?.micOn ?? true}
+                  cameraOn={info?.cameraOn ?? true}
+                  className={remoteTileClass}
+                />
+              )
+            })}
+
+            <VideoTile
+              name="You"
+              videoRef={localVideoRef}
+              muted
+              mirrored
+              micOn={micOn}
+              cameraOn={cameraOn}
+              className={localTileClass}
+            />
+          </div>
+
+          {error && (
+            <p role="alert" className="py-2 text-center text-sm text-red-400">
+              {error}
+            </p>
+          )}
+
+          {/* Call controls */}
+          <div className="flex shrink-0 items-center justify-center gap-3 pt-3 pb-1">
             <button
+              type="button"
               onClick={toggleMic}
-              className="rounded-xl bg-gray-800 px-4 py-3 hover:bg-gray-700"
+              aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
+              title={micOn ? 'Mute' : 'Unmute'}
+              className={`${controlBase} ${
+                micOn
+                  ? 'bg-gray-800 hover:bg-gray-700'
+                  : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+              }`}
             >
-              {micOn ? 'Mute' : 'Unmute'}
+              {micOn ? <Mic size={20} aria-hidden="true" /> : <MicOff size={20} aria-hidden="true" />}
             </button>
 
             <button
+              type="button"
               onClick={toggleCamera}
-              className="rounded-xl bg-gray-800 px-4 py-3 hover:bg-gray-700"
+              aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+              title={cameraOn ? 'Camera off' : 'Camera on'}
+              className={`${controlBase} ${
+                cameraOn
+                  ? 'bg-gray-800 hover:bg-gray-700'
+                  : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+              }`}
             >
-              {cameraOn ? 'Camera off' : 'Camera on'}
+              {cameraOn ? <Video size={20} aria-hidden="true" /> : <VideoOff size={20} aria-hidden="true" />}
             </button>
 
             <button
+              type="button"
               onClick={leaveCall}
-              className="rounded-xl bg-red-600 px-5 py-3 font-semibold hover:bg-red-500"
+              aria-label="Leave call"
+              title="Leave call"
+              className={`${controlBase} bg-red-600 hover:bg-red-500`}
             >
-              Leave
+              <PhoneOff size={20} aria-hidden="true" />
             </button>
-          </>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+type VideoTileProps = {
+  name: string
+  videoRef: RefObject<HTMLVideoElement | null>
+  muted?: boolean
+  mirrored?: boolean
+  micOn: boolean
+  cameraOn: boolean
+  className?: string
+}
+
+// One tile: the video, an avatar when the camera is off, and a name badge
+function VideoTile({
+  name,
+  videoRef,
+  muted = false,
+  mirrored = false,
+  micOn,
+  cameraOn,
+  className = '',
+}: VideoTileProps) {
+  return (
+    <div
+      className={`relative min-h-0 min-w-0 overflow-hidden rounded-2xl bg-gray-900 ${className}`}
+    >
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted={muted}
+        className={`h-full w-full object-cover ${mirrored ? '-scale-x-100' : ''}`}
+      />
+
+      {!cameraOn && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-900">
+          <span className="flex size-14 items-center justify-center rounded-full bg-indigo-600/30 text-xl font-semibold text-indigo-200 sm:size-16 sm:text-2xl">
+            {name.charAt(0).toUpperCase()}
+          </span>
+        </div>
+      )}
+
+      <div className="absolute bottom-2 left-2 flex max-w-[80%] items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium">
+        {!micOn && (
+          <MicOff size={12} className="shrink-0 text-red-400" aria-label="Muted" />
         )}
+        <span className="truncate">{name}</span>
       </div>
     </div>
   )
@@ -478,10 +592,15 @@ export default function VideoPanel({ chatId }: VideoPanelProps) {
 function RemoteVideo({
   stream,
   name,
+  micOn,
+  cameraOn,
+  className,
 }: {
-  userId: string
   stream: MediaStream
   name: string
+  micOn: boolean
+  cameraOn: boolean
+  className?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -492,17 +611,12 @@ function RemoteVideo({
   }, [stream])
 
   return (
-    <div className="relative min-h-40 overflow-hidden rounded-xl bg-gray-900">
-      <video
-        ref={videoRef}
-        autoPlay
-        playsInline
-        className="h-full w-full object-cover"
-      />
-
-      <span className="absolute bottom-3 left-3 rounded-lg bg-black/50 px-3 py-1 text-sm">
-        {name}
-      </span>
-    </div>
+    <VideoTile
+      name={name}
+      videoRef={videoRef}
+      micOn={micOn}
+      cameraOn={cameraOn}
+      className={className}
+    />
   )
 }
